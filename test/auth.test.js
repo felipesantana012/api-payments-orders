@@ -65,10 +65,11 @@ test("login succeeds without valid seed credentials configured", async (t) => {
   const body = await response.json();
 
   assert.equal(response.status, 200);
+  assert.deepEqual(Object.keys(body).sort(), ["accessToken", "expiresIn", "tokenType"]);
+  assert.equal(typeof body.accessToken, "string");
+  assert.ok(body.accessToken.length > 0);
   assert.equal(body.tokenType, "Bearer");
-  assert.equal(body.user.id, customer.id);
-  assert.equal(body.user.email, customer.email);
-  assert.equal("passwordHash" in body.user, false);
+  assert.equal(typeof body.expiresIn, "number");
 
   const authenticatedResponse = await fetch(`${baseUrl}/auth/me`, {
     headers: { authorization: `Bearer ${body.accessToken}` },

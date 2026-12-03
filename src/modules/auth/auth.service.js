@@ -22,11 +22,6 @@ class AuthService {
       accessToken,
       tokenType: "Bearer",
       expiresIn: env.JWT_EXPIRES_IN_SECONDS,
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-      },
     };
   }
 }
