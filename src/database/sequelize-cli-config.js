@@ -11,7 +11,16 @@ const connection = {
 };
 
 module.exports = {
-  development: connection,
-  test: connection,
-  production: connection,
+  development: {
+    ...connection,
+    dialectOptions: { allowPublicKeyRetrieval: true },
+  },
+  test: {
+    ...connection,
+    dialectOptions: { allowPublicKeyRetrieval: true },
+  },
+  production: {
+    ...connection,
+    dialectOptions: { ssl: { rejectUnauthorized: true } },
+  },
 };

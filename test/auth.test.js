@@ -45,8 +45,8 @@ function login(body) {
   });
 }
 
-test("health endpoint is public", async () => {
-  const response = await fetch(`${baseUrl}/health`);
+test("root endpoint is public", async () => {
+  const response = await fetch(`${baseUrl}/`);
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: "ok" });

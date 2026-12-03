@@ -19,4 +19,15 @@ class ForbiddenError extends AppError {
   }
 }
 
-module.exports = { AppError, UnauthorizedError, ForbiddenError };
+class NotFoundError extends AppError {
+  constructor(message = "Recurso não encontrado") {
+    super(404, message, "not_found");
+  }
+}
+
+module.exports = {
+  AppError,
+  UnauthorizedError,
+  ForbiddenError,
+  NotFoundError,
+};

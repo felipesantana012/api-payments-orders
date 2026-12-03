@@ -1,0 +1,18 @@
+const { Router } = require("express");
+const { authenticate } = require("../../middleware/authenticate");
+const { asyncHandler } = require("../../middleware/async-handler");
+const { orderController } = require("./order.controller");
+
+const orderRoutes = Router();
+
+orderRoutes.use(authenticate);
+orderRoutes.post(
+  "/",
+  asyncHandler((req, res) => orderController.create(req, res)),
+);
+orderRoutes.get(
+  "/:orderId",
+  asyncHandler((req, res) => orderController.getById(req, res)),
+);
+
+module.exports = { orderRoutes };
