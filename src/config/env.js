@@ -9,6 +9,15 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, "JWT_SECRET deve ter pelo menos 32 caracteres"),
   JWT_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(3600),
+  JUNTOS_SE_FAZ_API_TOKEN: z.string().trim().min(1).optional(),
+  JUNTOS_SE_FAZ_API_URL: z
+    .string()
+    .url()
+    .default("https://www.juntosefaz.com.br/gateway/api/v1"),
+  JUNTOS_SE_FAZ_ALLOW_SANDBOX_APPROVAL: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 const parsed = envSchema.safeParse(process.env);
