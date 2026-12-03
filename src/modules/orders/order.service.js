@@ -40,8 +40,17 @@ class OrderService {
     });
   }
 
-  async getByIdForUser(orderId, userId) {
-    const order = await orderRepository.findByIdForUser(orderId, userId);
+  listVisibleTo(user) {
+    return user.role === "admin"
+      ? orderRepository.findAll()
+      : orderRepository.findAllForUser(user.id);
+  }
+
+  async getVisibleById(orderId, user) {
+    const order =
+      user.role === "admin"
+        ? await orderRepository.findById(orderId)
+        : await orderRepository.findByIdForUser(orderId, user.id);
 
     if (!order) {
       throw new NotFoundError("Pedido não encontrado");

@@ -11,9 +11,14 @@ class OrderController {
     return res.status(201).json({ order });
   }
 
+  async list(req, res) {
+    const orders = await orderService.listVisibleTo(req.user);
+    return res.status(200).json({ orders });
+  }
+
   async getById(req, res) {
     const { orderId } = orderIdParamsSchema.parse(req.params);
-    const order = await orderService.getByIdForUser(orderId, req.user.id);
+    const order = await orderService.getVisibleById(orderId, req.user);
     return res.status(200).json({ order });
   }
 }

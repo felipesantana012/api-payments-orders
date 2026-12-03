@@ -11,6 +11,10 @@ orderRoutes.post(
   asyncHandler((req, res) => orderController.create(req, res)),
 );
 orderRoutes.get(
+  "/",
+  asyncHandler((req, res) => orderController.list(req, res)),
+);
+orderRoutes.get(
   "/:orderId",
   asyncHandler((req, res) => orderController.getById(req, res)),
 );

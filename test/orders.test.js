@@ -17,6 +17,11 @@ const customerToken = signAccessToken({
   email: "customer@example.test",
   role: "customer",
 });
+const adminToken = signAccessToken({
+  id: "4a82dc82-dcb4-4a2d-b932-6e0211745439",
+  email: "admin@example.test",
+  role: "admin",
+});
 const product = {
   id: productId,
   sku: "TSHIRT-001",
@@ -58,7 +63,8 @@ function createOrder(body, token = customerToken) {
   });
 }
 
-test("product catalog returns products from the repository", async (t) => {
+test("customers see only active products", async (t) => {
+  const inactiveProduct = { ...product, id: "inactive-product", isActive: false };
   t.mock.method(productRepository, "listActive", async () => [product]);
 
   const response = await fetch(`${baseUrl}/products`, {
@@ -69,12 +75,80 @@ test("product catalog returns products from the repository", async (t) => {
   assert.equal(response.status, 200);
   assert.equal(body.products.length, 1);
   assert.equal(body.products[0].priceCents, product.priceCents);
+  assert.equal(body.products.some((item) => item.id === inactiveProduct.id), false);
+});
+
+test("admins see active and inactive products", async (t) => {
+  const inactiveProduct = { ...product, id: "inactive-product", isActive: false };
+  t.mock.method(productRepository, "listAll", async () => [
+    product,
+    inactiveProduct,
+  ]);
+
+  const response = await fetch(`${baseUrl}/products`, {
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.products.length, 2);
+  assert.deepEqual(
+    body.products.map((item) => item.isActive),
+    [true, false],
+  );
 });
 
 test("product catalog requires authentication", async () => {
   const response = await fetch(`${baseUrl}/products`);
 
   assert.equal(response.status, 401);
+});
+
+test("customers list only their own orders", async (t) => {
+  t.mock.method(orderRepository, "findAllForUser", async (userId) => {
+    assert.equal(userId, customerId);
+    return [{ id: orderId, userId: customerId, items: [] }];
+  });
+
+  const response = await fetch(`${baseUrl}/orders`, {
+    headers: { authorization: `Bearer ${customerToken}` },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.orders.map((order) => order.userId), [customerId]);
+});
+
+test("admins can list orders from all users", async (t) => {
+  t.mock.method(orderRepository, "findAll", async () => [
+    { id: orderId, userId: customerId, items: [] },
+    { id: "a93c4afe-39df-448a-8caf-1067bd49752a", userId: "another-user", items: [] },
+  ]);
+
+  const response = await fetch(`${baseUrl}/orders`, {
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.orders.length, 2);
+  assert.notEqual(body.orders[0].userId, body.orders[1].userId);
+});
+
+test("admins can retrieve orders belonging to other users", async (t) => {
+  t.mock.method(orderRepository, "findById", async (id) => ({
+    id,
+    userId: "another-user",
+    items: [],
+  }));
+
+  const response = await fetch(`${baseUrl}/orders/${orderId}`, {
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.order.userId, "another-user");
 });
 
 test("creating an order calculates its total from catalog prices", async (t) => {

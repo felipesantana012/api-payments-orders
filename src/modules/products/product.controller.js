@@ -1,8 +1,8 @@
 const { productService } = require("./product.service");
 
 class ProductController {
-  async list(_req, res) {
-    const products = await productService.listActive();
+  async list(req, res) {
+    const products = await productService.listVisibleTo(req.user);
     return res.status(200).json({ products });
   }
 }

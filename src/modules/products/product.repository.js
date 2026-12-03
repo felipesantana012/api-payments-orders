@@ -9,6 +9,12 @@ class ProductRepository {
     });
   }
 
+  listAll() {
+    return Product.findAll({
+      order: [["name", "ASC"]],
+    });
+  }
+
   findActiveByIds(ids) {
     return Product.findAll({
       where: {

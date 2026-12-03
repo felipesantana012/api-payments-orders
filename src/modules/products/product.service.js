@@ -1,8 +1,10 @@
 const { productRepository } = require("./product.repository");
 
 class ProductService {
-  listActive() {
-    return productRepository.listActive();
+  listVisibleTo(user) {
+    return user.role === "admin"
+      ? productRepository.listAll()
+      : productRepository.listActive();
   }
 }
 
