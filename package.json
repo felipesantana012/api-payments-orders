@@ -5,7 +5,7 @@
   "description": "API de pedidos com autenticação JWT e MySQL",
   "main": "src/server.js",
   "scripts": {
-    "postinstall": "node scripts/copy-swagger-assets.js",
+    "build": "node scripts/copy-swagger-assets.js",
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test",
