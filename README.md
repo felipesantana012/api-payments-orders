@@ -1,14 +1,20 @@
 # API de Pedidos e Pagamentos
 
-API REST desenvolvida para o desafio técnico. Ela oferece autenticação JWT,
-catálogo de produtos, pedidos e pagamentos Pix, com persistência em MySQL e
-integração demonstrativa com o gateway Juntos Se Faz.
+[Repositório GitHub](https://github.com/felipesantana012/api-payments-orders) |
+[API hospedada](https://api-payments-orders.vercel.app/) |
+[Swagger UI](https://api-payments-orders.vercel.app/docs/) |
+[OpenAPI JSON](https://api-payments-orders.vercel.app/docs/openapi.json)
 
-> **Limitação do gateway:** o endpoint de staging da Juntos Se Faz é simulado.
-> A [documentação do gateway](https://www.juntosefaz.com.br/gateway/docs)
-> informa que ele não persiste os recursos e que o `pix_code` devolvido não
-> pode ser pago. Portanto, este projeto demonstra o fluxo e os estados
-> localmente; não processa pagamentos reais.
+API REST de pedidos e pagamentos Pix desenvolvida como solução para um desafio
+técnico. O objetivo é demonstrar autenticação, controle de acesso por papel,
+criação de pedidos com cálculo de preço no servidor, acompanhamento de
+pagamentos e integração com um gateway externo.
+
+> **Limitação importante:** a integração disponível da Juntos Se Faz usa o
+> ambiente de staging simulado. Conforme a
+> [documentação do gateway](https://www.juntosefaz.com.br/gateway/docs), os
+> recursos não são persistidos e o `pix_code` retornado não pode ser pago.
+> Portanto, este projeto demonstra o fluxo, mas **não processa pagamentos reais**.
 
 ## Índice
 
@@ -21,6 +27,8 @@ integração demonstrativa com o gateway Juntos Se Faz.
 - [Estados de pedidos e pagamentos](#estados-de-pedidos-e-pagamentos)
 - [Organização do código](#organização-do-código)
 - [Decisões do fluxo de aprovação](#decisões-do-fluxo-de-aprovação)
+- [Uso de inteligência artificial](#uso-de-inteligência-artificial)
+- [Revisão e validação](#revisão-e-validação)
 - [Tratamento de erros](#tratamento-de-erros)
 
 ## Tecnologias e requisitos
@@ -28,10 +36,19 @@ integração demonstrativa com o gateway Juntos Se Faz.
 - Node.js 20 ou superior
 - Docker e Docker Compose
 - MySQL 8.4 (iniciado pelo Compose)
-- Postman ou a interface interativa do Swagger UI
+- Navegador com acesso à internet para carregar a interface Swagger da CDN
+- Postman ou outra ferramenta HTTP (opcional)
 
-Principais bibliotecas: Express, Sequelize, MySQL2, Zod, JWT e Swagger UI
-carregada pela CDN jsDelivr.
+Tecnologias e bibliotecas principais:
+
+- **Node.js e Express:** servidor e rotas HTTP.
+- **Sequelize e MySQL2:** persistência e acesso ao MySQL.
+- **MySQL:** armazenamento de usuários, produtos, pedidos e pagamentos.
+- **Zod:** validação das variáveis de ambiente e dos dados recebidos pela API.
+- **JWT e bcryptjs:** autenticação e verificação de senhas.
+- **Helmet:** cabeçalhos HTTP de segurança.
+- **Swagger UI / OpenAPI:** documentação e exploração interativa da API.
+- **node:test:** testes automatizados usando o runner nativo do Node.js.
 
 ## Executar localmente
 
@@ -46,7 +63,8 @@ if (-not (Test-Path .env)) {
 
 Edite o `.env` local. Para testar pagamentos, substitua o valor de exemplo de
 `JUNTOS_SE_FAZ_API_TOKEN` por um token válido do sandbox da Juntos Se Faz.
-Não compartilhe nem versione esse arquivo.
+Use um `JWT_SECRET` aleatório com pelo menos 32 caracteres e credenciais
+exclusivas para o ambiente local.
 
 Inicie a API e o MySQL:
 
@@ -78,45 +96,76 @@ docker compose down
 
 O banco usa um volume Docker; parar os containers não remove esse volume.
 
+### Executar sem Docker Compose (opcional)
+
+Também é possível usar um MySQL já instalado localmente:
+
+1. Crie um banco e um usuário MySQL para a aplicação.
+2. Configure `DATABASE_URL` no `.env` com o endereço desse banco.
+3. Na raiz do projeto, instale as dependências e prepare o banco:
+
+   ```powershell
+   npm ci
+   npm run db:migrate:deploy
+   npm run db:seed
+   ```
+
+4. Inicie a API:
+
+   ```powershell
+   npm run dev
+   ```
+
+As migrations criam/atualizam as tabelas; as seeds inserem os usuários e
+produtos de demonstração. Elas não substituem backups nem devem ser executadas
+contra um banco de produção sem revisão.
+
 ## Swagger e testes
 
 - Interface interativa: [http://localhost:3000/docs](http://localhost:3000/docs)
 - Especificação OpenAPI em JSON: [http://localhost:3000/docs/openapi.json](http://localhost:3000/docs/openapi.json)
+- Ambiente hospedado: [Swagger UI](https://api-payments-orders.vercel.app/docs/)
+- API hospedada: [https://api-payments-orders.vercel.app/](https://api-payments-orders.vercel.app/)
+- Repositório público: [github.com/felipesantana012/api-payments-orders](https://github.com/felipesantana012/api-payments-orders)
 
-No Swagger, use **Authorize** e cole o `accessToken` retornado pelo login. A
-interface adiciona o esquema `Bearer` automaticamente.
+No Swagger, execute `POST /auth/login` com as credenciais locais definidas no
+`.env`. Clique em **Authorize** e informe o `accessToken` retornado; a interface
+adiciona o esquema `Bearer` automaticamente. A interface hospedada carrega os
+arquivos do Swagger UI pelo jsDelivr, então o navegador precisa ter acesso à
+internet.
 
 Para instalar as dependências e executar a suíte:
 
 ```powershell
 npm ci
+$env:NODE_ENV = 'test'
 npm test
 ```
 
-Os testes usam mocks para repositórios e chamadas ao gateway; não precisam de
-uma instância MySQL nem de um token real da Juntos Se Faz.
+Os testes usam `node:test` e mocks para os repositórios e para o gateway; não
+precisam de uma instância MySQL nem de um token real da Juntos Se Faz.
 
 ## Variáveis de ambiente
 
 As variáveis de exemplo estão em [.env.example](./.env.example). Ajuste os
 valores para cada ambiente:
 
-| Variável | Uso |
-| --- | --- |
-| `NODE_ENV` | Ambiente Node (`development`, `test` ou `production`). |
-| `PORT` | Porta HTTP da API; o Compose publica essa porta no host. |
-| `DATABASE_URL` | Conexão Sequelize. Dentro do container, o Compose substitui o host pelo serviço MySQL. |
-| `JWT_SECRET` | Segredo de assinatura dos tokens; use um valor aleatório com pelo menos 32 caracteres. |
-| `JWT_EXPIRES_IN_SECONDS` | Validade do token JWT, em segundos. |
-| `JUNTOS_SE_FAZ_API_TOKEN` | Token do gateway; necessário para criar ou aprovar pagamentos via gateway. |
-| `JUNTOS_SE_FAZ_API_URL` | URL base da API do gateway. A aprovação simulada exige a URL de staging configurada no projeto. |
-| `JUNTOS_SE_FAZ_ALLOW_SANDBOX_APPROVAL` | Ativa a rota de aprovação simulada; requer `true` para habilitá-la. |
-| `SEED_CUSTOMER_EMAIL` / `SEED_CUSTOMER_PASSWORD` | Credenciais do usuário customer criado pela seed. |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Credenciais do usuário admin criado pela seed. |
-| `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` | Configuração do container MySQL. |
+| Variável                                                                | Obrigatória?            | Uso                                                                                                                   |
+| ----------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                              | Não                     | `development`, `test` ou `production`; padrão `development`.                                                          |
+| `PORT`                                                                  | Não                     | Porta HTTP da API; padrão `3000`. O Compose publica essa porta no host.                                               |
+| `DATABASE_URL`                                                          | Sim                     | URL de conexão Sequelize. No Compose, o host é configurado para o serviço MySQL.                                      |
+| `JWT_SECRET`                                                            | Sim                     | Segredo de assinatura JWT, com pelo menos 32 caracteres. Gere um valor aleatório por ambiente.                        |
+| `JWT_EXPIRES_IN_SECONDS`                                                | Não                     | Validade do JWT em segundos; padrão `3600`.                                                                           |
+| `JUNTOS_SE_FAZ_API_TOKEN`                                               | Para pagamentos         | Token de acesso ao gateway. A API pode iniciar sem ele, mas as chamadas ao gateway não funcionarão.                   |
+| `JUNTOS_SE_FAZ_API_URL`                                                 | Sim                     | URL base do gateway; deve ser uma URL válida. A aprovação simulada exige o endpoint de staging esperado pelo projeto. |
+| `JUNTOS_SE_FAZ_ALLOW_SANDBOX_APPROVAL`                                  | Não                     | `true` habilita a rota administrativa de aprovação simulada; padrão `false`.                                          |
+| `SEED_CUSTOMER_EMAIL` / `SEED_CUSTOMER_PASSWORD`                        | Para a seed de usuários | E-mail e senha do usuário customer; a senha deve ter ao menos 8 caracteres.                                           |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`                              | Para a seed de usuários | E-mail e senha do usuário admin; a senha deve ter ao menos 8 caracteres.                                              |
+| `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` | No Compose              | Configuração do container MySQL. Não são usadas pela API quando ela se conecta diretamente a um banco externo.        |
 
-O `.env.example` contém credenciais apenas para desenvolvimento e valores de
-exemplo. Troque-os antes de publicar qualquer ambiente acessível por terceiros.
+O arquivo `.env.example` contém **valores de exemplo para desenvolvimento**, não
+segredos de produção.
 
 ## Fluxo de teste no Postman
 
@@ -132,8 +181,8 @@ Content-Type: application/json
 
 ```json
 {
-  "email": "customer@desafio.dev",
-  "password": "Desafio@123"
+  "email": "<SEED_CUSTOMER_EMAIL>",
+  "password": "<SEED_CUSTOMER_PASSWORD>"
 }
 ```
 
@@ -237,30 +286,47 @@ Após a aprovação simulada, espere `payment.status = "approved"` e
 Todas as rotas abaixo, exceto login, raiz e documentação, exigem
 `Authorization: Bearer <accessToken>`.
 
-| Método | Rota | Acesso e finalidade |
-| --- | --- | --- |
-| `GET` | `/` | Pública; verificação básica de disponibilidade. |
-| `GET` | `/docs` | Pública; Swagger UI. |
-| `GET` | `/docs/openapi.json` | Pública; especificação OpenAPI. |
-| `POST` | `/auth/login` | Pública; autentica por e-mail e senha e retorna JWT. |
-| `GET` | `/auth/me` | Customer ou admin; retorna a identidade do token. |
-| `GET` | `/auth/admin` | Admin; rota de demonstração de autorização por papel. |
-| `GET` | `/products` | Customer vê produtos ativos; admin vê ativos e inativos. |
-| `POST` | `/orders` | Cria pedido para o usuário autenticado. |
-| `GET` | `/orders` | Customer vê os próprios pedidos; admin vê todos. Filtra por status do pedido/pagamento e pagina os resultados. |
-| `GET` | `/orders/{orderId}` | Customer consulta o próprio pedido; admin pode consultar qualquer pedido. |
-| `POST` | `/orders/{orderId}/payments` | Cria pagamento Pix para pedido próprio. |
-| `GET` | `/orders/{orderId}/payments/{paymentId}` | Consulta pagamento no contexto do pedido, respeitando propriedade/papel. |
-| `GET` | `/payments` | Customer vê os próprios pagamentos; admin vê todos. Filtra por status ou pedido e pagina os resultados. |
-| `GET` | `/payments/{paymentId}` | Consulta pagamento próprio; admin pode consultar qualquer pagamento. |
-| `POST` | `/payments/{paymentId}/approve` | Somente admin; aprovação simulada no sandbox, com motivo obrigatório. |
+| Método | Rota                                     | Acesso e finalidade                                                                                            |
+| ------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/`                                      | Pública; verificação básica de disponibilidade.                                                                |
+| `GET`  | `/docs`                                  | Pública; Swagger UI.                                                                                           |
+| `GET`  | `/docs/openapi.json`                     | Pública; especificação OpenAPI.                                                                                |
+| `POST` | `/auth/login`                            | Pública; autentica por e-mail e senha e retorna JWT.                                                           |
+| `GET`  | `/auth/me`                               | Customer ou admin; retorna a identidade do token.                                                              |
+| `GET`  | `/auth/admin`                            | Admin; rota de demonstração de autorização por papel.                                                          |
+| `GET`  | `/products`                              | Customer vê produtos ativos; admin vê ativos e inativos.                                                       |
+| `POST` | `/orders`                                | Cria pedido para o usuário autenticado.                                                                        |
+| `GET`  | `/orders`                                | Customer vê os próprios pedidos; admin vê todos. Filtra por status do pedido/pagamento e pagina os resultados. |
+| `GET`  | `/orders/{orderId}`                      | Customer consulta o próprio pedido; admin pode consultar qualquer pedido.                                      |
+| `POST` | `/orders/{orderId}/payments`             | Cria pagamento Pix para pedido próprio.                                                                        |
+| `GET`  | `/orders/{orderId}/payments/{paymentId}` | Consulta pagamento no contexto do pedido, respeitando propriedade/papel.                                       |
+| `GET`  | `/payments`                              | Customer vê os próprios pagamentos; admin vê todos. Filtra por status ou pedido e pagina os resultados.        |
+| `GET`  | `/payments/{paymentId}`                  | Consulta pagamento próprio; admin pode consultar qualquer pagamento.                                           |
+| `POST` | `/payments/{paymentId}/approve`          | Somente admin; aprovação simulada no sandbox, com motivo obrigatório.                                          |
 
 O Swagger descreve também parâmetros, corpos JSON, autenticação e respostas de
 erro de cada operação.
 
-As listagens usam `page=1` e `limit=20` por padrão; `limit` aceita até 100.
-Por exemplo: `/orders?status=paid&page=1&limit=20` ou
-`/payments?status=approved&page=1&limit=20`.
+### Filtros e paginação
+
+As listagens usam `page=1` e `limit=20` por padrão. `limit` aceita de 1 a 100;
+valores inválidos retornam HTTP 400. A resposta inclui `pagination` com `page`,
+`limit`, `total` e `totalPages`.
+
+Exemplos:
+
+```http
+GET /orders?status=paid&page=1&limit=20
+GET /orders?paymentStatus=approved
+GET /payments?status=approved&orderId=<orderId>
+GET /payments?status=failed&page=2&limit=10
+```
+
+`status` de pedido aceita `pending_payment`, `paid` ou `cancelled`.
+`paymentStatus` e `status` de pagamento aceitam `processing`, `pending`,
+`approved`, `declined`, `failed` ou `unknown`. O filtro `paymentStatus` em
+`/orders` encontra pedidos com **ao menos uma tentativa** de pagamento naquele
+estado; ele não representa necessariamente a tentativa mais recente.
 
 ## Estados de pedidos e pagamentos
 
@@ -299,6 +365,7 @@ src/
     products/                 consulta do catálogo
     orders/                   criação e consulta de pedidos
     payments/                 pagamentos, estados e auditoria
+  common/                     logger estruturado e paginação compartilhada
   docs/
     openapi.json              contrato servido pelo Swagger UI
   app.js                      composição das rotas e middlewares
@@ -363,6 +430,37 @@ confirmação. Em uma integração de produção com pagamentos reais, a confirm
 deverá vir de um mecanismo oficial do provedor, validado e idempotente; a ação
 administrativa de sandbox não deve substituir esse fluxo.
 
+## Uso de inteligência artificial
+
+GitHub Copilot integrado ao VS Code foi usado como ferramenta de apoio durante
+o desenvolvimento. A IA foi empregada nas etapas abaixo:
+
+| Etapa                 | Uso da IA                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Análise e depuração   | Ajudou a investigar erros de inicialização, deploy na Vercel e carregamento do Swagger.                     |
+| Implementação         | Ajudou a desenvolver filtros e paginação para pedidos/pagamentos, logs estruturados e ajustes de segurança. |
+| Testes e documentação | Ajudou a criar/ajustar testes automatizados e a organizar esta documentação.                                |
+
+Partes do código foram criadas ou alteradas com auxílio da IA;
+
+## Revisão e validação
+
+Durante a revisão, foram conferidos os limites de acesso por usuário/papel, a
+validação dos dados de entrada, os estados de pedidos/pagamentos, os usos das
+variáveis de ambiente e as referências a funções/exportações. Também foram
+revisados os exemplos de execução e as rotas documentadas.
+
+Validações executadas:
+
+- `npm test`: **51 testes aprovados**.
+- `node --check`: sintaxe verificada nos arquivos JavaScript de `src/` e `test/`.
+- Verificação dos endpoints hospedados `/`, `/docs/` e `/docs/openapi.json`.
+
+Os testes automatizados usam mocks para os repositórios e para o gateway. Eles
+não substituem um teste de integração com MySQL/TiDB. Também não foi feito
+pagamento real: o staging da Juntos Se Faz é simulado e seu `pix_code` não é
+pagável.
+
 ## Tratamento de erros
 
 Os erros seguem o formato:
@@ -374,13 +472,13 @@ Os erros seguem o formato:
 }
 ```
 
-| HTTP | Quando ocorre |
-| --- | --- |
-| `400` | Corpo ou parâmetros inválidos. |
+| HTTP  | Quando ocorre                                                           |
+| ----- | ----------------------------------------------------------------------- |
+| `400` | Corpo ou parâmetros inválidos.                                          |
 | `401` | Token ausente, inválido ou expirado; ou credenciais de login inválidas. |
-| `403` | Usuário autenticado sem o papel exigido. |
-| `404` | Recurso inexistente ou fora do escopo de acesso do usuário. |
-| `409` | A operação não é permitida no estado atual. |
-| `502` | Falha ou resposta inválida do gateway. |
-| `503` | Integração não configurada ou aprovação sandbox desabilitada. |
-| `500` | Erro interno não esperado. |
+| `403` | Usuário autenticado sem o papel exigido.                                |
+| `404` | Recurso inexistente ou fora do escopo de acesso do usuário.             |
+| `409` | A operação não é permitida no estado atual.                             |
+| `502` | Falha ou resposta inválida do gateway.                                  |
+| `503` | Integração não configurada ou aprovação sandbox desabilitada.           |
+| `500` | Erro interno não esperado.                                              |
