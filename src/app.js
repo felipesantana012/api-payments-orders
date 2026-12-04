@@ -4,8 +4,8 @@ const { orderRoutes } = require('./modules/orders/order.routes');
 const { productRoutes } = require('./modules/products/product.routes');
 const { paymentRoutes } = require('./modules/payments/payment.routes');
 const { errorHandler } = require('./middleware/error-handler');
-const swaggerUi = require('swagger-ui-express');
 const openApiSpec = require('./docs/openapi.json');
+const { swaggerUiPage } = require('./docs/swagger-ui-page');
 
 function createApp() {
   const app = express();
@@ -19,7 +19,9 @@ function createApp() {
   app.get('/docs/openapi.json', (_req, res) => {
     res.status(200).json(openApiSpec);
   });
-  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+  app.get(['/docs', '/docs/'], (_req, res) => {
+    res.type('html').send(swaggerUiPage);
+  });
 
   app.use('/auth', authRoutes);
   app.use('/products', productRoutes);

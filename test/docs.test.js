@@ -25,11 +25,15 @@ after(async () => {
 });
 
 test("Swagger UI is publicly accessible", async () => {
-  const response = await fetch(`${baseUrl}/docs/`);
-  const body = await response.text();
+  const withSlash = await fetch(`${baseUrl}/docs/`);
+  const withoutSlash = await fetch(`${baseUrl}/docs`);
+  const body = await withSlash.text();
 
-  assert.equal(response.status, 200);
-  assert.match(body, /swagger-ui/);
+  assert.equal(withSlash.status, 200);
+  assert.equal(withoutSlash.status, 200);
+  assert.match(body, /cdn\.jsdelivr\.net\/npm\/swagger-ui-dist@5\.36\.0\/swagger-ui-bundle\.js/);
+  assert.match(body, /url: "\/docs\/openapi\.json"/);
+  assert.doesNotMatch(body, /swagger-ui-init\.js/);
 });
 
 test("OpenAPI document is public and describes protected routes", async () => {
