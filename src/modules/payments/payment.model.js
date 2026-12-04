@@ -1,15 +1,7 @@
 const { DataTypes, Model } = require("sequelize");
 const { sequelize } = require("../../database/sequelize");
 const { Order } = require("../orders/order.model");
-
-const PAYMENT_STATUSES = [
-  "processing",
-  "pending",
-  "approved",
-  "declined",
-  "failed",
-  "unknown",
-];
+const { PAYMENT_STATUSES } = require("./payment.constants");
 
 class Payment extends Model {}
 
@@ -88,4 +80,4 @@ Payment.init(
 Order.hasMany(Payment, { foreignKey: "orderId", as: "payments" });
 Payment.belongsTo(Order, { foreignKey: "orderId", as: "order" });
 
-module.exports = { Payment, PAYMENT_STATUSES };
+module.exports = { Payment };

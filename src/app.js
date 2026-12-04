@@ -1,16 +1,27 @@
 const express = require('express');
+const helmet = require('helmet');
 const { authRoutes } = require('./modules/auth/auth.routes');
 const { orderRoutes } = require('./modules/orders/order.routes');
 const { productRoutes } = require('./modules/products/product.routes');
 const { paymentRoutes } = require('./modules/payments/payment.routes');
 const { errorHandler } = require('./middleware/error-handler');
+const { requestLogger } = require('./middleware/request-logger');
+const { env } = require('./config/env');
 const openApiSpec = require('./docs/openapi.json');
 const { swaggerUiPage } = require('./docs/swagger-ui-page');
 
 function createApp() {
   const app = express();
 
-  app.use(express.json());
+  app.use(requestLogger);
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginEmbedderPolicy: false,
+      hsts: env.NODE_ENV === 'production' ? undefined : false,
+    }),
+  );
+  app.use(express.json({ limit: '10kb' }));
 
   app.get('/', (_req, res) => {
     res.status(200).json({ status: 'ok' });

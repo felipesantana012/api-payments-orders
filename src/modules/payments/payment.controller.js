@@ -4,13 +4,15 @@ const {
   paymentIdParamsSchema,
   paymentParamsSchema,
   approvePaymentBodySchema,
+  paymentListQuerySchema,
 } = require("./payment.schema");
 const { paymentService } = require("./payment.service");
 
 class PaymentController {
   async list(req, res) {
-    const payments = await paymentService.listVisibleTo(req.user);
-    return res.status(200).json({ payments });
+    const query = paymentListQuerySchema.parse(req.query);
+    const result = await paymentService.listVisibleTo(req.user, query);
+    return res.status(200).json(result);
   }
 
   async create(req, res) {

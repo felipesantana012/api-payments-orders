@@ -271,7 +271,49 @@
         "tags": ["Pedidos"],
         "summary": "Listar pedidos visíveis ao usuário",
         "operationId": "listOrders",
-        "description": "Customers recebem somente os próprios pedidos. Admins recebem pedidos de todos os usuários.",
+        "description": "Customers recebem somente os próprios pedidos. Admins recebem pedidos de todos os usuários. paymentStatus encontra pedidos que tenham ao menos uma tentativa de pagamento no status informado.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filtra pelo status do pedido.",
+            "schema": {
+              "type": "string",
+              "enum": ["pending_payment", "paid", "cancelled"]
+            }
+          },
+          {
+            "name": "paymentStatus",
+            "in": "query",
+            "description": "Filtra pedidos que tenham uma tentativa de pagamento nesse status.",
+            "schema": {
+              "type": "string",
+              "enum": ["processing", "pending", "approved", "declined", "failed", "unknown"]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Página, começando em 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Quantidade por página (máximo 100).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -290,12 +332,25 @@
                       "items": {
                         "$ref": "#/components/schemas/Order"
                       }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": ["page", "limit", "total", "totalPages"],
+                      "properties": {
+                        "page": { "type": "integer" },
+                        "limit": { "type": "integer" },
+                        "total": { "type": "integer" },
+                        "totalPages": { "type": "integer" }
+                      }
                     }
                   },
-                  "required": ["orders"]
+                  "required": ["orders", "pagination"]
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -457,6 +512,48 @@
         "summary": "Listar pagamentos visíveis ao usuário",
         "operationId": "listPayments",
         "description": "Customers recebem somente os próprios pagamentos. Admins recebem todos os pagamentos.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filtra pelo status do pagamento.",
+            "schema": {
+              "type": "string",
+              "enum": ["processing", "pending", "approved", "declined", "failed", "unknown"]
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "query",
+            "description": "Filtra pagamentos de um pedido.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Página, começando em 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Quantidade por página (máximo 100).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -475,12 +572,25 @@
                       "items": {
                         "$ref": "#/components/schemas/Payment"
                       }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": ["page", "limit", "total", "totalPages"],
+                      "properties": {
+                        "page": { "type": "integer" },
+                        "limit": { "type": "integer" },
+                        "total": { "type": "integer" },
+                        "totalPages": { "type": "integer" }
+                      }
                     }
                   },
-                  "required": ["payments"]
+                  "required": ["payments", "pagination"]
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"

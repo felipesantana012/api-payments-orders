@@ -40,10 +40,13 @@ class OrderService {
     });
   }
 
-  listVisibleTo(user) {
+  listVisibleTo(user, query) {
+    const { page, limit, ...filters } = query;
+    const pagination = { page, limit };
+
     return user.role === "admin"
-      ? orderRepository.findAll()
-      : orderRepository.findAllForUser(user.id);
+      ? orderRepository.findAll(filters, pagination)
+      : orderRepository.findAllForUser(user.id, filters, pagination);
   }
 
   async getVisibleById(orderId, user) {

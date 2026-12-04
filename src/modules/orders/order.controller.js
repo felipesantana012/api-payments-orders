@@ -1,6 +1,7 @@
 const {
   createOrderBodySchema,
   orderIdParamsSchema,
+  orderListQuerySchema,
 } = require("./order.schema");
 const { orderService } = require("./order.service");
 
@@ -12,8 +13,9 @@ class OrderController {
   }
 
   async list(req, res) {
-    const orders = await orderService.listVisibleTo(req.user);
-    return res.status(200).json({ orders });
+    const query = orderListQuerySchema.parse(req.query);
+    const result = await orderService.listVisibleTo(req.user, query);
+    return res.status(200).json(result);
   }
 
   async getById(req, res) {

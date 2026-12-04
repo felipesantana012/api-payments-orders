@@ -1,22 +1,26 @@
 const { env } = require("./config/env");
 const { createApp } = require("./app");
 const { sequelize } = require("./database/sequelize");
+const { logger } = require("./common/logger");
 
 async function start() {
   await sequelize.authenticate();
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
-    console.log(`API ouvindo na porta ${env.PORT}`);
+    logger.info("server.started", { port: env.PORT });
   });
 
   async function shutdown(signal) {
-    console.log(`${signal} recebido; encerrando a API`);
+    logger.info("server.shutdown.started", { signal });
     server.close(async (error) => {
       await sequelize.close();
 
       if (error) {
-        console.error("Falha ao encerrar o servidor", error);
+        logger.error("server.shutdown.failed", {
+          signal,
+          errorName: error.name,
+        });
         process.exitCode = 1;
       }
     });
@@ -27,7 +31,10 @@ async function start() {
 }
 
 start().catch(async (error) => {
-  console.error("Falha ao iniciar a API", error);
+  logger.error("server.start.failed", {
+    errorName: error.name,
+    errorCode: error.code,
+  });
   await sequelize.close();
   process.exitCode = 1;
 });

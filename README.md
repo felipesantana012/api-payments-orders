@@ -30,8 +30,8 @@ integração demonstrativa com o gateway Juntos Se Faz.
 - MySQL 8.4 (iniciado pelo Compose)
 - Postman ou a interface interativa do Swagger UI
 
-Principais bibliotecas: Express, Sequelize, MySQL2, Zod, JWT e
-`swagger-ui-express`.
+Principais bibliotecas: Express, Sequelize, MySQL2, Zod, JWT e Swagger UI
+carregada pela CDN jsDelivr.
 
 ## Executar localmente
 
@@ -247,16 +247,20 @@ Todas as rotas abaixo, exceto login, raiz e documentação, exigem
 | `GET` | `/auth/admin` | Admin; rota de demonstração de autorização por papel. |
 | `GET` | `/products` | Customer vê produtos ativos; admin vê ativos e inativos. |
 | `POST` | `/orders` | Cria pedido para o usuário autenticado. |
-| `GET` | `/orders` | Customer vê os próprios pedidos; admin vê todos. |
+| `GET` | `/orders` | Customer vê os próprios pedidos; admin vê todos. Filtra por status do pedido/pagamento e pagina os resultados. |
 | `GET` | `/orders/{orderId}` | Customer consulta o próprio pedido; admin pode consultar qualquer pedido. |
 | `POST` | `/orders/{orderId}/payments` | Cria pagamento Pix para pedido próprio. |
 | `GET` | `/orders/{orderId}/payments/{paymentId}` | Consulta pagamento no contexto do pedido, respeitando propriedade/papel. |
-| `GET` | `/payments` | Customer vê os próprios pagamentos; admin vê todos. |
+| `GET` | `/payments` | Customer vê os próprios pagamentos; admin vê todos. Filtra por status ou pedido e pagina os resultados. |
 | `GET` | `/payments/{paymentId}` | Consulta pagamento próprio; admin pode consultar qualquer pagamento. |
 | `POST` | `/payments/{paymentId}/approve` | Somente admin; aprovação simulada no sandbox, com motivo obrigatório. |
 
 O Swagger descreve também parâmetros, corpos JSON, autenticação e respostas de
 erro de cada operação.
+
+As listagens usam `page=1` e `limit=20` por padrão; `limit` aceita até 100.
+Por exemplo: `/orders?status=paid&page=1&limit=20` ou
+`/payments?status=approved&page=1&limit=20`.
 
 ## Estados de pedidos e pagamentos
 

@@ -1,4 +1,6 @@
 const { z } = require("zod");
+const { paginationQueryFields } = require("../../common/pagination");
+const { PAYMENT_STATUSES } = require("./payment.constants");
 
 const createPaymentBodySchema = z
   .object({
@@ -25,10 +27,19 @@ const approvePaymentBodySchema = z
   })
   .strict();
 
+const paymentListQuerySchema = z
+  .object({
+    ...paginationQueryFields,
+    status: z.enum(PAYMENT_STATUSES).optional(),
+    orderId: z.string().uuid().optional(),
+  })
+  .strict();
+
 module.exports = {
   createPaymentBodySchema,
   orderPaymentParamsSchema,
   paymentParamsSchema,
   paymentIdParamsSchema,
   approvePaymentBodySchema,
+  paymentListQuerySchema,
 };

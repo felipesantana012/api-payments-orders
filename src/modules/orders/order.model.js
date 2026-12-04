@@ -1,5 +1,6 @@
 const { DataTypes, Model } = require("sequelize");
 const { sequelize } = require("../../database/sequelize");
+const { ORDER_STATUSES } = require("./order.constants");
 
 class Order extends Model {}
 
@@ -16,7 +17,7 @@ Order.init(
       field: "user_id",
     },
     status: {
-      type: DataTypes.ENUM("pending_payment", "paid", "cancelled"),
+      type: DataTypes.ENUM(...ORDER_STATUSES),
       allowNull: false,
       defaultValue: "pending_payment",
     },

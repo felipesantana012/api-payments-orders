@@ -105,10 +105,19 @@ test("product catalog requires authentication", async () => {
 });
 
 test("customers list only their own orders", async (t) => {
-  t.mock.method(orderRepository, "findAllForUser", async (userId) => {
-    assert.equal(userId, customerId);
-    return [{ id: orderId, userId: customerId, items: [] }];
-  });
+  t.mock.method(
+    orderRepository,
+    "findAllForUser",
+    async (userId, filters, pagination) => {
+      assert.equal(userId, customerId);
+      assert.deepEqual(filters, {});
+      assert.deepEqual(pagination, { page: 1, limit: 20 });
+      return {
+        orders: [{ id: orderId, userId: customerId, items: [] }],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      };
+    },
+  );
 
   const response = await fetch(`${baseUrl}/orders`, {
     headers: { authorization: `Bearer ${customerToken}` },
@@ -117,13 +126,26 @@ test("customers list only their own orders", async (t) => {
 
   assert.equal(response.status, 200);
   assert.deepEqual(body.orders.map((order) => order.userId), [customerId]);
+  assert.deepEqual(body.pagination, {
+    page: 1,
+    limit: 20,
+    total: 1,
+    totalPages: 1,
+  });
 });
 
 test("admins can list orders from all users", async (t) => {
-  t.mock.method(orderRepository, "findAll", async () => [
-    { id: orderId, userId: customerId, items: [] },
-    { id: "a93c4afe-39df-448a-8caf-1067bd49752a", userId: "another-user", items: [] },
-  ]);
+  t.mock.method(orderRepository, "findAll", async () => ({
+    orders: [
+      { id: orderId, userId: customerId, items: [] },
+      {
+        id: "a93c4afe-39df-448a-8caf-1067bd49752a",
+        userId: "another-user",
+        items: [],
+      },
+    ],
+    pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+  }));
 
   const response = await fetch(`${baseUrl}/orders`, {
     headers: { authorization: `Bearer ${adminToken}` },
@@ -133,6 +155,53 @@ test("admins can list orders from all users", async (t) => {
   assert.equal(response.status, 200);
   assert.equal(body.orders.length, 2);
   assert.notEqual(body.orders[0].userId, body.orders[1].userId);
+});
+
+test("order listing accepts status filters and bounded pagination", async (t) => {
+  t.mock.method(
+    orderRepository,
+    "findAllForUser",
+    async (userId, filters, pagination) => {
+      assert.equal(userId, customerId);
+      assert.deepEqual(filters, {
+        status: "paid",
+        paymentStatus: "approved",
+      });
+      assert.deepEqual(pagination, { page: 2, limit: 5 });
+      return {
+        orders: [{ id: orderId, userId, status: "paid", items: [] }],
+        pagination: { page: 2, limit: 5, total: 6, totalPages: 2 },
+      };
+    },
+  );
+
+  const response = await fetch(
+    `${baseUrl}/orders?status=paid&paymentStatus=approved&page=2&limit=5`,
+    { headers: { authorization: `Bearer ${customerToken}` } },
+  );
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.orders[0].status, "paid");
+  assert.deepEqual(body.pagination, {
+    page: 2,
+    limit: 5,
+    total: 6,
+    totalPages: 2,
+  });
+});
+
+test("order listing rejects invalid filters and excessive page sizes", async () => {
+  const invalidStatusResponse = await fetch(
+    `${baseUrl}/orders?status=unknown`,
+    { headers: { authorization: `Bearer ${customerToken}` } },
+  );
+  const invalidLimitResponse = await fetch(`${baseUrl}/orders?limit=101`, {
+    headers: { authorization: `Bearer ${customerToken}` },
+  });
+
+  assert.equal(invalidStatusResponse.status, 400);
+  assert.equal(invalidLimitResponse.status, 400);
 });
 
 test("admins can retrieve orders belonging to other users", async (t) => {

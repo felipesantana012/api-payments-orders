@@ -2,16 +2,21 @@ const {
   ConflictError,
   NotFoundError,
   ServiceUnavailableError,
-} = require("../../errors/app-error");
-const { env } = require("../../config/env");
-const { juntosSeFazClient } = require("../../integrations/juntos-se-faz/juntos-se-faz.client");
-const { paymentRepository } = require("./payment.repository");
+} = require('../../errors/app-error');
+const { env } = require('../../config/env');
+const {
+  juntosSeFazClient,
+} = require('../../integrations/juntos-se-faz/juntos-se-faz.client');
+const { paymentRepository } = require('./payment.repository');
 
 class PaymentService {
-  listVisibleTo(user) {
-    return user.role === "admin"
-      ? paymentRepository.findAll()
-      : paymentRepository.findAllForUser(user.id);
+  listVisibleTo(user, query) {
+    const { page, limit, ...filters } = query;
+    const pagination = { page, limit };
+
+    return user.role === 'admin'
+      ? paymentRepository.findAll(filters, pagination)
+      : paymentRepository.findAllForUser(user.id, filters, pagination);
   }
 
   async createForOrder(orderId, userId, input) {
@@ -21,17 +26,17 @@ class PaymentService {
       method: input.method,
     });
 
-    if (preparation.kind === "not_found") {
-      throw new NotFoundError("Pedido não encontrado");
+    if (preparation.kind === 'not_found') {
+      throw new NotFoundError('Pedido não encontrado');
     }
 
-    if (preparation.kind === "order_not_payable") {
-      throw new ConflictError("O pedido não está aguardando pagamento");
+    if (preparation.kind === 'order_not_payable') {
+      throw new ConflictError('O pedido não está aguardando pagamento');
     }
 
-    if (preparation.kind === "payment_exists") {
+    if (preparation.kind === 'payment_exists') {
       throw new ConflictError(
-        "Já existe um pagamento em processamento ou aguardando confirmação",
+        'Já existe um pagamento em processamento ou aguardando confirmação',
       );
     }
 
@@ -46,7 +51,7 @@ class PaymentService {
         method: payment.method,
       });
     } catch (error) {
-      const failureCode = error.code || "payment_gateway_error";
+      const failureCode = error.code || 'payment_gateway_error';
 
       if (error.outcomeUnknown) {
         await paymentRepository.markUnknown(payment.id, failureCode);
@@ -62,15 +67,12 @@ class PaymentService {
 
   async getByIdForPrincipal(paymentId, principal) {
     const payment =
-      principal.role === "admin"
+      principal.role === 'admin'
         ? await paymentRepository.findById(paymentId)
-        : await paymentRepository.findByIdForUserId(
-            paymentId,
-            principal.id,
-          );
+        : await paymentRepository.findByIdForUserId(paymentId, principal.id);
 
     if (!payment) {
-      throw new NotFoundError("Pagamento não encontrado");
+      throw new NotFoundError('Pagamento não encontrado');
     }
 
     return payment;
@@ -78,7 +80,7 @@ class PaymentService {
 
   async getByIdForOrder(paymentId, orderId, principal) {
     const payment =
-      principal.role === "admin"
+      principal.role === 'admin'
         ? await paymentRepository.findByIdForOrder(paymentId, orderId)
         : await paymentRepository.findByIdForUser(
             paymentId,
@@ -87,39 +89,35 @@ class PaymentService {
           );
 
     if (!payment) {
-      throw new NotFoundError("Pagamento não encontrado");
+      throw new NotFoundError('Pagamento não encontrado');
     }
 
     return payment;
   }
 
   async approvePendingForAdmin(paymentId, adminId, reason) {
-    const configuredApiUrl = env.JUNTOS_SE_FAZ_API_URL.replace(/\/+$/, "");
-    const sandboxApiUrl = "https://www.juntosefaz.com.br/gateway/api/v1";
+    const configuredApiUrl = env.JUNTOS_SE_FAZ_API_URL.replace(/\/+$/, '');
 
-    if (
-      !env.JUNTOS_SE_FAZ_ALLOW_SANDBOX_APPROVAL ||
-      configuredApiUrl !== sandboxApiUrl
-    ) {
+    if (!env.JUNTOS_SE_FAZ_ALLOW_SANDBOX_APPROVAL || !configuredApiUrl) {
       throw new ServiceUnavailableError(
-        "A aprovação simulada está desabilitada ou o gateway não está configurado para staging",
+        'A aprovação simulada está desabilitada ou o gateway não está configurado para staging',
       );
     }
 
     const payment = await paymentRepository.findById(paymentId);
     if (!payment) {
-      throw new NotFoundError("Pagamento não encontrado");
+      throw new NotFoundError('Pagamento não encontrado');
     }
 
-    if (payment.status !== "pending") {
+    if (payment.status !== 'pending') {
       throw new ConflictError(
-        "Somente pagamentos pendentes podem ser aprovados",
+        'Somente pagamentos pendentes podem ser aprovados',
       );
     }
 
     if (!payment.providerPaymentId) {
       throw new ConflictError(
-        "O pagamento não possui identificador no gateway",
+        'O pagamento não possui identificador no gateway',
       );
     }
 

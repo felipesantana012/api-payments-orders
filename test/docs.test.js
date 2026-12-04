@@ -31,6 +31,7 @@ test("Swagger UI is publicly accessible", async () => {
 
   assert.equal(withSlash.status, 200);
   assert.equal(withoutSlash.status, 200);
+  assert.equal(withSlash.headers.get("content-security-policy"), null);
   assert.match(body, /cdn\.jsdelivr\.net\/npm\/swagger-ui-dist@5\.36\.0\/swagger-ui-bundle\.js/);
   assert.match(body, /url: "\/docs\/openapi\.json"/);
   assert.doesNotMatch(body, /swagger-ui-init\.js/);
@@ -43,6 +44,14 @@ test("OpenAPI document is public and describes protected routes", async () => {
   assert.equal(response.status, 200);
   assert.equal(openApi.openapi, "3.0.3");
   assert.ok(openApi.paths["/payments/{paymentId}/approve"]);
+  assert.ok(openApi.paths["/orders"].get.parameters.some(
+    (parameter) => parameter.name === "paymentStatus",
+  ));
+  assert.ok(openApi.paths["/orders"].get.responses["400"]);
+  assert.ok(openApi.paths["/payments"].get.parameters.some(
+    (parameter) => parameter.name === "status",
+  ));
+  assert.ok(openApi.paths["/payments"].get.responses["400"]);
   assert.equal(
     openApi.components.securitySchemes.bearerAuth.scheme,
     "bearer",

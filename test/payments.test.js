@@ -136,10 +136,19 @@ test("payment endpoint requires authentication", async () => {
 });
 
 test("customers list only their own payments", async (t) => {
-  t.mock.method(paymentRepository, "findAllForUser", async (userId) => {
-    assert.equal(userId, customerId);
-    return [{ ...processingPayment, status: "pending" }];
-  });
+  t.mock.method(
+    paymentRepository,
+    "findAllForUser",
+    async (userId, filters, pagination) => {
+      assert.equal(userId, customerId);
+      assert.deepEqual(filters, {});
+      assert.deepEqual(pagination, { page: 1, limit: 20 });
+      return {
+        payments: [{ ...processingPayment, status: "pending" }],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      };
+    },
+  );
 
   const response = await fetch(`${baseUrl}/payments`, {
     headers: { authorization: `Bearer ${customerToken}` },
@@ -149,18 +158,22 @@ test("customers list only their own payments", async (t) => {
   assert.equal(response.status, 200);
   assert.equal(body.payments.length, 1);
   assert.equal(body.payments[0].status, "pending");
+  assert.equal(body.pagination.total, 1);
 });
 
 test("admins can list payments from all users", async (t) => {
-  t.mock.method(paymentRepository, "findAll", async () => [
-    { ...processingPayment, status: "pending" },
-    {
-      ...processingPayment,
-      id: "a93c4afe-39df-448a-8caf-1067bd49752a",
-      orderId: "d3bd8265-e92d-4c44-9570-88fb6f4f65f3",
-      status: "approved",
-    },
-  ]);
+  t.mock.method(paymentRepository, "findAll", async () => ({
+    payments: [
+      { ...processingPayment, status: "pending" },
+      {
+        ...processingPayment,
+        id: "a93c4afe-39df-448a-8caf-1067bd49752a",
+        orderId: "d3bd8265-e92d-4c44-9570-88fb6f4f65f3",
+        status: "approved",
+      },
+    ],
+    pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+  }));
 
   const response = await fetch(`${baseUrl}/payments`, {
     headers: { authorization: `Bearer ${adminToken}` },
@@ -169,6 +182,40 @@ test("admins can list payments from all users", async (t) => {
 
   assert.equal(response.status, 200);
   assert.equal(body.payments.length, 2);
+});
+
+test("payment listing filters by status and order with pagination", async (t) => {
+  t.mock.method(
+    paymentRepository,
+    "findAllForUser",
+    async (userId, filters, pagination) => {
+      assert.equal(userId, customerId);
+      assert.deepEqual(filters, {
+        status: "approved",
+        orderId,
+      });
+      assert.deepEqual(pagination, { page: 3, limit: 10 });
+      return {
+        payments: [{ ...processingPayment, status: "approved" }],
+        pagination: { page: 3, limit: 10, total: 21, totalPages: 3 },
+      };
+    },
+  );
+
+  const response = await fetch(
+    `${baseUrl}/payments?status=approved&orderId=${orderId}&page=3&limit=10`,
+    { headers: { authorization: `Bearer ${customerToken}` } },
+  );
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.payments[0].status, "approved");
+  assert.deepEqual(body.pagination, {
+    page: 3,
+    limit: 10,
+    total: 21,
+    totalPages: 3,
+  });
 });
 
 test("customers cannot retrieve another user's payment by ID", async (t) => {

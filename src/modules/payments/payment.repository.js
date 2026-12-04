@@ -1,5 +1,6 @@
 const { Op } = require("sequelize");
 const { sequelize } = require("../../database/sequelize");
+const { createPagination } = require("../../common/pagination");
 const { ConflictError, NotFoundError } = require("../../errors/app-error");
 const { Order } = require("../orders/order.model");
 const { Payment } = require("./payment.model");
@@ -235,29 +236,56 @@ class PaymentRepository {
     return payment ? payment.toJSON() : null;
   }
 
-  async findAll() {
-    const payments = await Payment.findAll({
-      order: [["createdAt", "DESC"]],
-    });
-
-    return payments.map((payment) => payment.toJSON());
+  findAll(filters, pagination) {
+    return this.findMany({ filters, pagination });
   }
 
-  async findAllForUser(userId) {
-    const payments = await Payment.findAll({
-      include: [
-        {
-          model: Order,
-          as: "order",
-          attributes: [],
-          required: true,
-          where: { userId },
-        },
+  findAllForUser(userId, filters, pagination) {
+    return this.findMany({ userId, filters, pagination });
+  }
+
+  async findMany({
+    userId,
+    filters = {},
+    pagination = { page: 1, limit: 20 },
+  }) {
+    const { page, limit } = pagination;
+    const where = {};
+
+    if (filters.status) {
+      where.status = filters.status;
+    }
+    if (filters.orderId) {
+      where.orderId = filters.orderId;
+    }
+
+    const include = userId
+      ? [
+          {
+            model: Order,
+            as: "order",
+            attributes: [],
+            required: true,
+            where: { userId },
+          },
+        ]
+      : [];
+    const { count, rows } = await Payment.findAndCountAll({
+      where,
+      include,
+      distinct: true,
+      order: [
+        ["createdAt", "DESC"],
+        ["id", "DESC"],
       ],
-      order: [["createdAt", "DESC"]],
+      limit,
+      offset: (page - 1) * limit,
     });
 
-    return payments.map((payment) => payment.toJSON());
+    return {
+      payments: rows.map((payment) => payment.toJSON()),
+      pagination: createPagination(page, limit, count),
+    };
   }
 }
 
